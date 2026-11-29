@@ -67,7 +67,7 @@
     return lineas.join('\n');
   }
 
-  function panel(texto, syncId) {
+  function panel(texto, syncId, envio) {
     const fondo = document.createElement('div');
     fondo.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,sans-serif';
     const caja = document.createElement('div');
@@ -108,7 +108,11 @@
     cerrar.textContent = 'Cerrar';
     cerrar.style.cssText = 'width:100%;margin-top:8px;padding:11px;border:1px solid #c9d1dc;border-radius:12px;background:#fff;color:#5f6b7a;font-size:14px;cursor:pointer';
     cerrar.onclick = () => fondo.remove();
-    caja.append(t, area, estado, enviar, copiar, cerrar);
+    // El ERP ya revisó el chat al abrir el panel: si no se puede enviar, no se muestra el botón y se avisa de una vez
+    const AVISO = { cerrado: 'El cliente no escribe hace más de 24 h. Copia el cierre y envíalo cuando responda.',
+      sin_chat: 'Este pedido no guardó su chat. Copia el cierre y pégalo tú.', enviado: 'Este cierre ya se envió al cliente.' };
+    if (AVISO[envio]) { estado.style.color = '#a15c00'; estado.textContent = AVISO[envio]; caja.append(t, area, estado, copiar, cerrar); }
+    else caja.append(t, area, estado, enviar, copiar, cerrar);
     fondo.appendChild(caja);
     document.body.appendChild(fondo);
   }
@@ -124,7 +128,7 @@
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok || !j.ok || !j.url) { console.warn('seguimiento: sin link', res.status, j.error || ''); return; }
-      panel(armarCierre(p, r, j.url), r.sync_id);
+      panel(armarCierre(p, r, j.url), r.sync_id, j.envio);
     } catch (e) { console.warn('seguimiento:', e && e.message); }
   }
 
