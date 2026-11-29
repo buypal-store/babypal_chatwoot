@@ -57,7 +57,9 @@
       if (r.pedido) lineas.push('🧾 Pedido N.º ' + r.pedido);
       lineas.push(...lineasProductos(p.productos));
       if (Number(p.total) > 0) lineas.push('💵 Total del pedido: S/ ' + Number(p.total).toFixed(2));
-      const dia = diaLargo(p.fecha), horas = textoHorario(p.horario) || HORAS[String(p.turno || '').toUpperCase()] || '';
+      // Domingo hay un solo turno: 11:00 a. m. a 6:00 p. m. (Wendy, 28/11/2026)
+      const dia = diaLargo(p.fecha), domingo = /^domingo/.test(dia);
+      const horas = textoHorario(p.horario) || (domingo ? 'entre 11:00 a. m. y 6:00 p. m.' : HORAS[String(p.turno || '').toUpperCase()]) || '';
       if (dia) lineas.push(`🛵 Llega el ${dia}${horas ? ' ' + horas : ''}`.replace(/\.?$/, '.') + ' El repartidor te llamará cuando esté cerca 😊');
     }
     lineas.push('', '📦 Sigue tu pedido aquí 👉 ' + url);
