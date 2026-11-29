@@ -1,0 +1,93 @@
+// seguimiento.js — Cierre del pedido con el link de seguimiento para el cliente (Wendy, 28/11/2026).
+// Después de "Enviar pedido", app.js llama Seguimiento.mostrar(payload, respuesta). Aquí se pide el link al ERP
+// (api/seguimientoDB, con la MISMA sesión del ERP del tomador) y se muestra el cierre listo para copiar y pegar.
+// Solo Van, Miguel, Renzo y Shalom tienen link. Si algo falla, el pedido ya está subido: solo no se muestra el panel.
+// IDÉNTICO en los 4 tomadores: la marca se detecta por la dirección de la página.
+(function () {
+  'use strict';
+  const API = 'https://erp.buypal.com.pe/api/seguimientoDB';
+  const CON_LINK = ['Van', 'Miguel', 'Renzo', 'Shalom'];
+  const HORAS = { M: 'entre 8:30 a. m. y 2:00 p. m.', T: 'entre 3:00 y 9:00 p. m.' };
+  const ES_BABYPAL = /babypal/i.test(location.pathname);
+
+  const primerNombre = c => { const p = String(c || '').trim().split(/\s+/)[0] || ''; return p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : ''; };
+  function diaLargo(ymd) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(ymd || ''))) return '';
+    const d = new Date(ymd + 'T17:00:00Z');
+    const dia = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', weekday: 'long' }).format(d);
+    return dia + ' ' + new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', day: 'numeric', month: 'short' }).format(d).replace(/\./g, '');
+  }
+  function lineasProductos(productos) {
+    const m = new Map();
+    (productos || []).forEach(p => { const k = p.nombre || p.sku; m.set(k, (m.get(k) || 0) + 1); });
+    return [...m].map(([n, c]) => '• ' + n + (c > 1 ? ' × ' + c : ''));
+  }
+
+  function armarCierre(p, r, url) {
+    const nom = primerNombre(p.cliente);
+    const lineas = [];
+    if (p.reparto === 'Shalom') {
+      lineas.push((nom ? `¡Felicidades, ${ES_BABYPAL ? 'mamita ' : ''}${nom}!` : '¡Felicidades!') + ' Tu pedido quedó registrado ✨', '');
+      if (r.pedido) lineas.push('🧾 Pedido N.º ' + r.pedido);
+      lineas.push(...lineasProductos(p.productos));
+      lineas.push('🚚 Lo enviamos por Shalom. En el transcurso de 24 horas te llegará la guía a tu correo.');
+    } else {
+      lineas.push((nom ? `¡Perfecto, ${ES_BABYPAL ? 'mamita ' : ''}${nom}!` : '¡Perfecto!') + ' Ya anoté tu pedido ' + (ES_BABYPAL ? '🩷' : '😊'), '');
+      if (r.pedido) lineas.push('🧾 Pedido N.º ' + r.pedido);
+      lineas.push(...lineasProductos(p.productos));
+      if (Number(p.total) > 0) lineas.push('💵 Total del pedido: S/ ' + Number(p.total).toFixed(2));
+      const dia = diaLargo(p.fecha), horas = HORAS[String(p.turno || '').toUpperCase()] || '';
+      if (dia) lineas.push(`🛵 Llega el ${dia}${horas ? ' ' + horas : ''}`.replace(/\.?$/, '.') + ' El repartidor te llamará cuando esté cerca 😊');
+    }
+    lineas.push('', '📦 Sigue tu pedido aquí 👉 ' + url);
+    return lineas.join('\n');
+  }
+
+  function panel(texto) {
+    const fondo = document.createElement('div');
+    fondo.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,sans-serif';
+    const caja = document.createElement('div');
+    caja.style.cssText = 'background:#fff;color:#16202c;border-radius:16px;padding:16px;width:min(420px,100%);max-height:90vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.3)';
+    const t = document.createElement('div');
+    t.textContent = '✅ Pedido subido · cierre para el cliente';
+    t.style.cssText = 'font-weight:700;font-size:16px;color:#1f7a1f;margin-bottom:10px';
+    const area = document.createElement('textarea');
+    area.readOnly = true; area.value = texto;
+    area.style.cssText = 'width:100%;box-sizing:border-box;min-height:220px;border:1px solid #e3e8ef;border-radius:10px;padding:10px;font:14px/1.45 system-ui,sans-serif;resize:vertical';
+    const estado = document.createElement('div');
+    estado.style.cssText = 'font-size:13px;color:#1f7a1f;min-height:18px;margin:6px 0;text-align:center';
+    const copiar = document.createElement('button');
+    copiar.textContent = '📋 Copiar cierre (ya trae el link)';
+    copiar.style.cssText = 'width:100%;padding:13px;border:0;border-radius:12px;background:#0b6fa8;color:#fff;font-weight:700;font-size:15px;cursor:pointer';
+    copiar.onclick = () => {
+      const listo = () => { estado.textContent = '✓ Copiado. Pégalo en el chat del cliente.'; };
+      const aMano = () => { area.focus(); area.select(); estado.textContent = 'Selecciona el texto y cópialo con Ctrl+C.'; };
+      try { navigator.clipboard.writeText(texto).then(listo, () => { area.select(); try { document.execCommand('copy') ? listo() : aMano(); } catch (_) { aMano(); } }); }
+      catch (_) { aMano(); }
+    };
+    const cerrar = document.createElement('button');
+    cerrar.textContent = 'Cerrar';
+    cerrar.style.cssText = 'width:100%;margin-top:8px;padding:11px;border:1px solid #c9d1dc;border-radius:12px;background:#fff;color:#5f6b7a;font-size:14px;cursor:pointer';
+    cerrar.onclick = () => fondo.remove();
+    caja.append(t, area, estado, copiar, cerrar);
+    fondo.appendChild(caja);
+    document.body.appendChild(fondo);
+  }
+
+  async function mostrar(payload, r) {
+    try {
+      if (!payload || !r || !r.sync_id || r.validado || !CON_LINK.includes(payload.reparto)) return;
+      const p = JSON.parse(JSON.stringify(payload));   // copia: el carrito se vacía después
+      const res = await fetch(API, {
+        method: 'POST', signal: AbortSignal.timeout(15000),
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: JSON.stringify({ accion: 'linkTomador', sesion: window.SesionERP ? SesionERP.token() : '', sync_id: r.sync_id }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.ok || !j.url) { console.warn('seguimiento: sin link', res.status, j.error || ''); return; }
+      panel(armarCierre(p, r, j.url));
+    } catch (e) { console.warn('seguimiento:', e && e.message); }
+  }
+
+  window.Seguimiento = { mostrar, _armarCierre: armarCierre };
+})();
