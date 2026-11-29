@@ -26,11 +26,19 @@
   function armarCierre(p, r, url) {
     const nom = primerNombre(p.cliente);
     const lineas = [];
-    if (p.reparto === 'Shalom') {
+    // Agencia: Shalom, o distrito "Agencia" (también los que lleva la Van a la agencia). Nunca es entrega a domicilio.
+    const esAgencia = p.reparto === 'Shalom' || /^agencia/i.test(String(p.distrito || ''));
+    if (esAgencia) {
+      const T = p.reparto === 'Shalom' || /shalom/i.test(String(p.direccion || '')) ? 'Shalom' : 'la agencia';
+      const corazon = ES_BABYPAL ? '🩷' : '💚';
+      // Domingo (hora de Lima): solo se alistan pedidos; salen el lunes a primera hora (Wendy, 28/11/2026)
+      const domingo = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Lima', weekday: 'short' }).format(new Date()) === 'Sun';
       lineas.push((nom ? `¡Felicidades, ${ES_BABYPAL ? 'mamita ' : ''}${nom}!` : '¡Felicidades!') + ' Tu pedido quedó registrado ✨', '');
       if (r.pedido) lineas.push('🧾 Pedido N.º ' + r.pedido);
       lineas.push(...lineasProductos(p.productos));
-      lineas.push('🚚 Lo enviamos por Shalom. En el transcurso de 24 horas te llegará la guía a tu correo.');
+      lineas.push(domingo
+        ? `🚚 Hoy domingo dejamos tu pedido listo y empacado, y mañana lunes a primera hora sale hacia ${T}. Tu compra está asegurada ✅ Te llegará la guía a tu correo en el transcurso de 24 horas desde que se despacha. Cualquier duda, aquí estamos para ti por este mismo chat ${corazon}`
+        : `🚚 Lo enviamos por ${T}. Te llegará la guía a tu correo en el transcurso de 24 horas desde que se despacha.`);
     } else {
       lineas.push((nom ? `¡Perfecto, ${ES_BABYPAL ? 'mamita ' : ''}${nom}!` : '¡Perfecto!') + ' Ya anoté tu pedido ' + (ES_BABYPAL ? '🩷' : '😊'), '');
       if (r.pedido) lineas.push('🧾 Pedido N.º ' + r.pedido);
