@@ -1,6 +1,7 @@
 // seguimiento.js — Cierre del pedido con el link de seguimiento para el cliente (Wendy, 28/11/2026).
 // Después de "Enviar pedido", app.js llama Seguimiento.mostrar(payload, respuesta). Aquí se pide el link al ERP
-// (api/seguimientoDB, con la MISMA sesión del ERP del tomador) y se muestra el cierre listo para copiar y pegar.
+// (api/seguimientoDB, con la MISMA sesión del ERP del tomador) y se muestra el cierre: "📤 Enviar al cliente" (lo manda el ERP
+// al chat guardado en el pedido, una sola vez) o "📋 Copiar" para cambiar algo antes.
 // Solo Van, Miguel, Renzo y Shalom tienen link. Si algo falla, el pedido ya está subido: solo no se muestra el panel.
 // IDÉNTICO en los 4 tomadores: la marca se detecta por la dirección de la página.
 (function () {
@@ -46,27 +47,27 @@
       const corazon = ES_BABYPAL ? '🩷' : '💚';
       // Domingo (hora de Lima): solo se alistan pedidos; salen el lunes a primera hora (Wendy, 28/11/2026)
       const domingo = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Lima', weekday: 'short' }).format(new Date()) === 'Sun';
-      lineas.push((nom ? `¡Felicidades, ${ES_BABYPAL ? 'mamita ' : ''}${nom}!` : '¡Felicidades!') + ' Tu pedido quedó registrado ✨', '');
+      lineas.push((nom ? `¡Felicidades, ${ES_BABYPAL ? 'mamita ' : ''}${nom}!` : '¡Felicidades!') + ' Su pedido quedó registrado ✨', '');
       if (r.pedido) lineas.push('🧾 Pedido N.º ' + r.pedido);
       lineas.push(...lineasProductos(p.productos));
       lineas.push(domingo
-        ? `🚚 Hoy domingo dejamos tu pedido listo y empacado, y mañana lunes a primera hora sale hacia ${T}. Tu compra está asegurada ✅ Te llegará la guía a tu correo en el transcurso de 24 horas desde que se despacha. Cualquier duda, aquí estamos para ti por este mismo chat ${corazon}`
-        : `🚚 Lo enviamos por ${T}. Te llegará la guía a tu correo en el transcurso de 24 horas desde que se despacha.`);
+        ? `🚚 Hoy domingo dejamos su pedido listo y empacado, y mañana lunes a primera hora sale hacia ${T}. Su compra está asegurada ✅ Le llegará la guía a su correo en el transcurso de 24 horas desde que se despacha. Cualquier duda, aquí estamos para usted por este mismo chat ${corazon}`
+        : `🚚 Lo enviamos por ${T}. Le llegará la guía a su correo en el transcurso de 24 horas desde que se despacha.`);
     } else {
-      lineas.push((nom ? `¡Perfecto, ${ES_BABYPAL ? 'mamita ' : ''}${nom}!` : '¡Perfecto!') + ' Ya anoté tu pedido ' + (ES_BABYPAL ? '🩷' : '😊'), '');
+      lineas.push((nom ? `¡Perfecto, ${ES_BABYPAL ? 'mamita ' : ''}${nom}!` : '¡Perfecto!') + ' Ya anoté su pedido ' + (ES_BABYPAL ? '🩷' : '😊'), '');
       if (r.pedido) lineas.push('🧾 Pedido N.º ' + r.pedido);
       lineas.push(...lineasProductos(p.productos));
       if (Number(p.total) > 0) lineas.push('💵 Total del pedido: S/ ' + Number(p.total).toFixed(2));
       // Domingo hay un solo turno: 11:00 a. m. a 6:00 p. m. (Wendy, 28/11/2026)
       const dia = diaLargo(p.fecha), domingo = /^domingo/.test(dia);
       const horas = textoHorario(p.horario) || (domingo ? 'entre 11:00 a. m. y 6:00 p. m.' : HORAS[String(p.turno || '').toUpperCase()]) || '';
-      if (dia) lineas.push(`🛵 Llega el ${dia}${horas ? ' ' + horas : ''}`.replace(/\.?$/, '.') + ' El repartidor te llamará cuando esté cerca 😊');
+      if (dia) lineas.push(`🛵 Llega el ${dia}${horas ? ' ' + horas : ''}`.replace(/\.?$/, '.') + ' El repartidor le llamará cuando esté cerca 😊');
     }
-    lineas.push('', '📦 Sigue tu pedido aquí 👉 ' + url);
+    lineas.push('', '📦 Siga su pedido aquí 👉 ' + url);
     return lineas.join('\n');
   }
 
-  function panel(texto) {
+  function panel(texto, syncId) {
     const fondo = document.createElement('div');
     fondo.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,sans-serif';
     const caja = document.createElement('div');
@@ -80,8 +81,23 @@
     const estado = document.createElement('div');
     estado.style.cssText = 'font-size:13px;color:#1f7a1f;min-height:18px;margin:6px 0;text-align:center';
     const copiar = document.createElement('button');
-    copiar.textContent = '📋 Copiar cierre (ya trae el link)';
-    copiar.style.cssText = 'width:100%;padding:13px;border:0;border-radius:12px;background:#0b6fa8;color:#fff;font-weight:700;font-size:15px;cursor:pointer';
+    // 📤 Enviar al cliente (28/11): el ERP lo manda al chat guardado en ESTE pedido, una sola vez. Si no se puede, se copia.
+    const enviar = document.createElement('button');
+    enviar.textContent = '📤 Enviar al cliente';
+    enviar.style.cssText = 'width:100%;padding:13px;border:0;border-radius:12px;background:#1f7a1f;color:#fff;font-weight:700;font-size:15px;cursor:pointer;margin-bottom:8px';
+    enviar.onclick = async () => {
+      enviar.disabled = true; enviar.textContent = 'Enviando…'; estado.style.color = '#1f7a1f'; estado.textContent = '';
+      try {
+        const res = await fetch(API, { method: 'POST', signal: AbortSignal.timeout(30000), headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+          body: JSON.stringify({ accion: 'enviarCierre', sesion: window.SesionERP ? SesionERP.token() : '', sync_id: syncId, texto }) });
+        const j = await res.json().catch(() => ({}));
+        if (res.ok && j.ok) { enviar.textContent = '✅ Enviado al cliente'; estado.textContent = 'Ya está en el chat. Puedes cerrar.'; return; }
+        enviar.textContent = '📤 Enviar al cliente'; enviar.disabled = res.status === 409; enviar.style.opacity = enviar.disabled ? '.5' : '';   // 409: ya enviado o no se puede: queda copiar
+        estado.style.color = '#a15c00'; estado.textContent = j.error || 'No se pudo enviar. Copia el cierre y pégalo tú.';
+      } catch (_) { enviar.disabled = false; enviar.textContent = '📤 Enviar al cliente'; estado.style.color = '#a15c00'; estado.textContent = 'No se pudo enviar. Copia el cierre y pégalo tú.'; }
+    };
+    copiar.textContent = '📋 Copiar (para cambiar algo antes)';
+    copiar.style.cssText = 'width:100%;padding:13px;border:1.5px solid #0b6fa8;border-radius:12px;background:#fff;color:#0b6fa8;font-weight:700;font-size:15px;cursor:pointer';
     copiar.onclick = () => {
       const listo = () => { estado.textContent = '✓ Copiado. Pégalo en el chat del cliente.'; };
       const aMano = () => { area.focus(); area.select(); estado.textContent = 'Selecciona el texto y cópialo con Ctrl+C.'; };
@@ -92,7 +108,7 @@
     cerrar.textContent = 'Cerrar';
     cerrar.style.cssText = 'width:100%;margin-top:8px;padding:11px;border:1px solid #c9d1dc;border-radius:12px;background:#fff;color:#5f6b7a;font-size:14px;cursor:pointer';
     cerrar.onclick = () => fondo.remove();
-    caja.append(t, area, estado, copiar, cerrar);
+    caja.append(t, area, estado, enviar, copiar, cerrar);
     fondo.appendChild(caja);
     document.body.appendChild(fondo);
   }
@@ -108,7 +124,7 @@
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok || !j.ok || !j.url) { console.warn('seguimiento: sin link', res.status, j.error || ''); return; }
-      panel(armarCierre(p, r, j.url));
+      panel(armarCierre(p, r, j.url), r.sync_id);
     } catch (e) { console.warn('seguimiento:', e && e.message); }
   }
 
