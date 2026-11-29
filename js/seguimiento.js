@@ -10,6 +10,19 @@
   const HORAS = { M: 'entre 8:30 a. m. y 2:00 p. m.', T: 'entre 3:00 y 9:00 p. m.' };
   const ES_BABYPAL = /babypal/i.test(location.pathname);
 
+  // Horario que el asesor eligió (campo "Horario de entrega": '-17:00' · '15:00-' · '09:00-13:00'). Manda sobre el turno.
+  function horaBonita(hhmm) {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '').trim());
+    if (!m) return '';
+    const h = Number(m[1]), h12 = h % 12 === 0 ? 12 : h % 12;
+    return h12 + ':' + m[2] + ' ' + (h < 12 ? 'a. m.' : 'p. m.');
+  }
+  function textoHorario(v) {
+    const m = /^\s*(\d{1,2}:\d{2})?\s*-\s*(\d{1,2}:\d{2})?\s*$/.exec(String(v || ''));
+    if (!m || (!m[1] && !m[2])) return '';
+    const a = horaBonita(m[1]), b = horaBonita(m[2]), art = x => (/^1:/.test(x) ? 'la ' : 'las ') + x;
+    return a && b ? `entre ${a.replace(/ (a|p)\. m\.$/, b.slice(-5) === a.slice(-5) ? '' : ' $1. m.')} y ${b}` : a ? 'desde ' + art(a) : 'antes de ' + art(b);
+  }
   const primerNombre = c => { const p = String(c || '').trim().split(/\s+/)[0] || ''; return p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : ''; };
   function diaLargo(ymd) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(ymd || ''))) return '';
@@ -44,7 +57,7 @@
       if (r.pedido) lineas.push('🧾 Pedido N.º ' + r.pedido);
       lineas.push(...lineasProductos(p.productos));
       if (Number(p.total) > 0) lineas.push('💵 Total del pedido: S/ ' + Number(p.total).toFixed(2));
-      const dia = diaLargo(p.fecha), horas = HORAS[String(p.turno || '').toUpperCase()] || '';
+      const dia = diaLargo(p.fecha), horas = textoHorario(p.horario) || HORAS[String(p.turno || '').toUpperCase()] || '';
       if (dia) lineas.push(`🛵 Llega el ${dia}${horas ? ' ' + horas : ''}`.replace(/\.?$/, '.') + ' El repartidor te llamará cuando esté cerca 😊');
     }
     lineas.push('', '📦 Sigue tu pedido aquí 👉 ' + url);
