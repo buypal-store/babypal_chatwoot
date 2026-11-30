@@ -44,14 +44,13 @@
     const esAgencia = p.reparto === 'Shalom' || /^agencia/i.test(String(p.distrito || ''));
     if (esAgencia) {
       const T = p.reparto === 'Shalom' || /shalom/i.test(String(p.direccion || '')) ? 'Shalom' : 'la agencia';
-      const corazon = ES_BABYPAL ? '🩷' : '💚';
       // Domingo (hora de Lima): solo se alistan pedidos; salen el lunes a primera hora (Wendy, 28/11/2026)
       const domingo = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Lima', weekday: 'short' }).format(new Date()) === 'Sun';
       lineas.push((nom ? `¡Felicidades, ${ES_BABYPAL ? 'mamita ' : ''}${nom}!` : '¡Felicidades!') + ' Su pedido quedó registrado ✨', '');
       if (r.pedido) lineas.push('🧾 Pedido N.º ' + r.pedido);
       lineas.push(...lineasProductos(p.productos));
       lineas.push(domingo
-        ? `🚚 Hoy domingo dejamos su pedido listo y empacado, y mañana lunes a primera hora sale hacia ${T}. Su compra está asegurada ✅ Le llegará la guía a su correo en el transcurso de 24 horas desde que se despacha. Cualquier duda, aquí estamos para usted por este mismo chat ${corazon}`
+        ? `🚚 Mañana lunes sale hacia ${T}. La guía le llega a su correo en las 24 horas siguientes al despacho ✅`
         : `🚚 Lo enviamos por ${T}. Le llegará la guía a su correo en el transcurso de 24 horas desde que se despacha.`);
     } else {
       lineas.push((nom ? `¡Perfecto, ${ES_BABYPAL ? 'mamita ' : ''}${nom}!` : '¡Perfecto!') + ' Ya anoté su pedido ' + (ES_BABYPAL ? '🩷' : '😊'), '');
