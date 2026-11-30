@@ -43,6 +43,16 @@
       + (precio > 0 ? soles(precio) + (c > 1 ? ' c/u' : '') : '🎁 gratis'));
   }
 
+  function lineaPago(p) {
+    const n = v => { const x = Number(String(v == null ? '' : v).replace(',', '.')); return isFinite(x) ? x : 0; };
+    const envio = n(p.envioCliente), total = Math.round((n(p.total) + envio) * 100) / 100, adelanto = n(p.adelanto);
+    if (!(total > 0)) return '';
+    const S = x => 'S/ ' + x.toFixed(2), conEnvio = envio > 0 ? ` (incluye envío ${S(envio)})` : '';
+    if (String(p.pago || '').toLowerCase() === 'pagado' || adelanto >= total - 0.009) return `💵 *Total: ${S(total)} · Pagado ✅*`;
+    if (adelanto > 0) return `💵 Total: ${S(total)} · Adelanto: ${S(adelanto)}\n💵 *Saldo a pagar al recibir: ${S(total - adelanto)}*`;
+    return `💵 *Total a pagar al recibir: ${S(total)}*` + conEnvio;
+  }
+
   function armarCierre(p, r, url) {
     const nom = primerNombre(p.cliente);
     const lineas = [];
@@ -53,22 +63,26 @@
       // Domingo (hora de Lima): solo se alistan pedidos; salen el lunes a primera hora (Wendy, 28/11/2026)
       const domingo = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Lima', weekday: 'short' }).format(new Date()) === 'Sun';
       lineas.push((nom ? `¡Felicidades, ${ES_BABYPAL ? 'mamita ' : ''}${nom}!` : '¡Felicidades!') + ' Su pedido quedó registrado ✨', '');
-      if (r.pedido) lineas.push('🧾 Pedido N.º ' + r.pedido);
-      lineas.push(...lineasProductos(p.productos));
+      if (r.pedido) lineas.push('🧾 *Pedido N.º ' + r.pedido + '*');
+      lineas.push(...lineasProductos(p.productos), '');
       lineas.push(domingo
         ? `🚚 Mañana lunes sale hacia ${T}. La guía le llega a su correo en las 24 horas siguientes al despacho ✅`
         : `🚚 Lo enviamos por ${T}. Le llegará la guía a su correo en el transcurso de 24 horas desde que se despacha.`);
     } else {
       lineas.push((nom ? `¡Perfecto, ${ES_BABYPAL ? 'mamita ' : ''}${nom}!` : '¡Perfecto!') + ' Ya anoté su pedido ' + (ES_BABYPAL ? '🩷' : '😊'), '');
-      if (r.pedido) lineas.push('🧾 Pedido N.º ' + r.pedido);
+      if (r.pedido) lineas.push('🧾 *Pedido N.º ' + r.pedido + '*');
       lineas.push(...lineasProductos(p.productos));
-      if (Number(p.total) > 0) lineas.push('💵 Total del pedido: S/ ' + Number(p.total).toFixed(2));
+      const pago = lineaPago(p);
+      if (pago) lineas.push('', pago);
+      lineas.push('');
       // Domingo hay un solo turno: 11:00 a. m. a 6:00 p. m. (Wendy, 28/11/2026)
       const dia = diaLargo(p.fecha), domingo = /^domingo/.test(dia);
       const horas = textoHorario(p.horario) || (domingo ? 'entre 11:00 a. m. y 6:00 p. m.' : HORAS[String(p.turno || '').toUpperCase()]) || '';
-      if (dia) lineas.push(`🛵 Llega el ${dia}${horas ? ' ' + horas : ''}`.replace(/\.?$/, '.') + ' El repartidor le llamará cuando esté cerca 😊');
+      if (dia) lineas.push(`🛵 Llega el ${dia}${horas ? ', ' + horas : ''}`.replace(/\.?$/, '.') + ' El repartidor le llamará al estar cerca.');
     }
-    lineas.push('', '📦 Siga su pedido aquí 👉 ' + url);
+    // Domicilio: da seguridad primero y luego invita a avisar (opcional). Agencia: solo seguir el pedido. (Wendy, 30/11)
+    lineas.push(esAgencia ? '' : '', esAgencia ? '📦 Siga su pedido aquí 👉 ' + url
+      : '📲 *Su entrega ya está programada ✅* Sígala en vivo aquí y avísenos con un toque que está listo para recibirla 👇\n' + url);
     return lineas.join('\n');
   }
 
