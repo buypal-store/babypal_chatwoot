@@ -117,18 +117,19 @@
   }
 
   async function mostrar(payload, r) {
+    const avisar = () => alert('⚠️ No se pudo traer el link de seguimiento. Usa el botón 🚚 del chat para mandarlo.');   // 30/11: nunca fallar en silencio
     try {
       if (!payload || !r || !r.sync_id || r.validado || !CON_LINK.includes(payload.reparto)) return;
       const p = JSON.parse(JSON.stringify(payload));   // copia: el carrito se vacía después
       const res = await fetch(API, {
-        method: 'POST', signal: AbortSignal.timeout(15000),
+        method: 'POST', signal: AbortSignal.timeout(25000),
         headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
         body: JSON.stringify({ accion: 'linkTomador', sesion: window.SesionERP ? SesionERP.token() : '', sync_id: r.sync_id }),
       });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok || !j.ok || !j.url) { console.warn('seguimiento: sin link', res.status, j.error || ''); return; }
+      if (!res.ok || !j.ok || !j.url) { console.warn('seguimiento: sin link', res.status, j.error || ''); avisar(); return; }
       panel(armarCierre(p, r, j.url), r.sync_id, j.envio);
-    } catch (e) { console.warn('seguimiento:', e && e.message); }
+    } catch (e) { console.warn('seguimiento:', e && e.message); avisar(); }
   }
 
   window.Seguimiento = { mostrar, _armarCierre: armarCierre };
