@@ -43,14 +43,15 @@
       + (precio > 0 ? soles(precio) + (c > 1 ? ' c/u' : '') : '🎁 gratis'));
   }
 
-  function lineaPago(p) {
+  function lineaPago(p, agencia) {
     const n = v => { const x = Number(String(v == null ? '' : v).replace(',', '.')); return isFinite(x) ? x : 0; };
     const envio = n(p.envioCliente), total = Math.round((n(p.total) + envio) * 100) / 100, adelanto = n(p.adelanto);
     if (!(total > 0)) return '';
     const S = x => 'S/ ' + x.toFixed(2), conEnvio = envio > 0 ? ` (incluye envío ${S(envio)})` : '';
     if (String(p.pago || '').toLowerCase() === 'pagado' || adelanto >= total - 0.009) return `💵 *Total: ${S(total)} · Pagado ✅*`;
-    if (adelanto > 0) return `💵 Total: ${S(total)} · Adelanto: ${S(adelanto)}\n💵 *Saldo a pagar al recibir: ${S(total - adelanto)}*`;
-    return `💵 *Total a pagar al recibir: ${S(total)}*` + conEnvio;
+    // Agencia (Shalom): el saldo se paga ANTES de recibir la clave de recojo; a domicilio, al recibir (Wendy, 30/11)
+    if (adelanto > 0) return `💵 Total: ${S(total)} · Adelanto: ${S(adelanto)}\n💵 *Saldo` + (agencia ? `: ${S(total - adelanto)}* (se paga antes de recibir la clave de recojo)` : ` a pagar al recibir: ${S(total - adelanto)}*`);
+    return agencia ? `💵 *Total a pagar: ${S(total)}* (` + (envio > 0 ? `incluye envío ${S(envio)}; ` : '') + 'antes de recibir la clave de recojo)' : `💵 *Total a pagar al recibir: ${S(total)}*` + conEnvio;
   }
 
   function armarCierre(p, r, url) {
@@ -64,7 +65,10 @@
       const domingo = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Lima', weekday: 'short' }).format(new Date()) === 'Sun';
       lineas.push((nom ? `¡Felicidades, ${ES_BABYPAL ? 'mamita ' : ''}${nom}!` : '¡Felicidades!') + ' Su pedido quedó registrado ✨', '');
       if (r.pedido) lineas.push('🧾 *Pedido N.º ' + r.pedido + '*');
-      lineas.push(...lineasProductos(p.productos), '');
+      lineas.push(...lineasProductos(p.productos));
+      const pagoAg = lineaPago(p, true);
+      if (pagoAg) lineas.push('', pagoAg);
+      lineas.push('');
       lineas.push(domingo
         ? `🚚 Mañana lunes sale hacia ${T}. La guía le llega a su correo en las 24 horas siguientes al despacho ✅`
         : `🚚 Lo enviamos por ${T}. Le llegará la guía a su correo en el transcurso de 24 horas desde que se despacha.`);
