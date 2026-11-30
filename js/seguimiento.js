@@ -31,10 +31,16 @@
     const dia = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', weekday: 'long' }).format(d);
     return dia + ' ' + new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', day: 'numeric', month: 'short' }).format(d).replace(/\./g, '');
   }
+  // Cada producto con su precio (Wendy, 30/11: así el cliente no pregunta cuánto cuesta cada uno). Regalo = 🎁 gratis.
+  const soles = n => 'S/ ' + (Number.isInteger(n) ? n : n.toFixed(2));
   function lineasProductos(productos) {
     const m = new Map();
-    (productos || []).forEach(p => { const k = p.nombre || p.sku; m.set(k, (m.get(k) || 0) + 1); });
-    return [...m].map(([n, c]) => '• ' + n + (c > 1 ? ' × ' + c : ''));
+    (productos || []).forEach(p => {
+      const precio = Math.round((Number(p.precio) || 0) * 100) / 100, k = (p.nombre || p.sku) + '|' + precio;
+      const x = m.get(k) || { n: p.nombre || p.sku, precio, c: 0 }; x.c++; m.set(k, x);
+    });
+    return [...m.values()].map(({ n, precio, c }) => '• ' + n + (c > 1 ? ' × ' + c : '') + ' — '
+      + (precio > 0 ? soles(precio) + (c > 1 ? ' c/u' : '') : '🎁 gratis'));
   }
 
   function armarCierre(p, r, url) {
