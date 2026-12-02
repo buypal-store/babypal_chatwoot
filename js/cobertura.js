@@ -121,7 +121,9 @@
       caja.append(linea);
       if (p.url && /^https:\/\/erp\.buypal\.com\.pe\/api\/seguimientoDB\?t=[0-9a-f]{32}$/.test(p.url)) {
         const b = el('button', VERDE + ';width:100%;margin-top:6px', '📋 Copiar link de rastreo');
-        b.onclick = () => copiar(p.url, b);
+        // Con frase: el link solo, pegado sin explicación, casi no se abre (Wendy, 01/12)
+        const frase = p.tipo === 'shalom' ? 'qué día puede recogerlo' : 'qué día llega';
+        b.onclick = () => copiar('📦 Aquí verá las actualizaciones de su pedido y ' + frase + ' 👇\n' + p.url, b);
         caja.append(b);
       }
       pr.cuerpo.append(caja);

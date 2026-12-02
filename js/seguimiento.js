@@ -88,7 +88,7 @@
     // Domicilio: da seguridad primero y luego invita a avisar (opcional). Agencia: solo seguir el pedido. (Wendy, 30/11)
     // Agencia: explica qué verá en el link, porque la gente no está acostumbrada a usarlo (Wendy, 01/12)
     lineas.push(esAgencia ? '' : '', esAgencia ? '📦 *Aquí verá las actualizaciones de su pedido* 👇\n\nLink seguro de seguimiento. Sabrá qué día puede recogerlo:\n' + url
-      : '📲 *Su entrega ya está programada ✅* Sígala en vivo aquí y avísenos con un toque que está listo para recibirla 👇\n' + url);
+      : '📦 *Aquí verá las actualizaciones de su pedido* 👇\n\nLink seguro de seguimiento. Sabrá en qué horario llega y podrá avisarnos que está listo para recibirlo:\n' + url);   // Wendy, 01/12: igual que Shalom
     return lineas.join('\n');
   }
 
