@@ -64,6 +64,8 @@ async function cargarProductos() {
       }
     });
 
+    window.stockLeidoEn = Date.now();   // refrescarStock() (app.js) vuelve a leer el stock pasados 2 minutos
+
     // ← LA CLAVE: re-inyecta los productos custom y VUELVE a pintar la grilla
     if (typeof cargarProductosCustom === "function") cargarProductosCustom();
     if (typeof renderGrid === "function") renderGrid();

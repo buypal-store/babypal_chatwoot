@@ -41,8 +41,9 @@ function renderGrid() {
     card.dataset.search = hay;
     card.dataset.searchCompact = hay.replace(/\s/g, '');
 
-    //const sinStock = (Number(prod.stock) || 0) <= 0;
-     const sinStock = false;
+    // Agotado = stock del Sheet en 0 o menos (lo vendible del ERP, ya sin lo reservado para las citas de Fulfillment).
+    // Los productos agregados a mano no tienen stock y no se bloquean. Reactivado el 02-dic-2026 (apagado desde el 27-jul).
+    const sinStock = !prod.custom && (Number(prod.stock) || 0) <= 0;
     if (sinStock) card.classList.add("agotado");
 
     card.innerHTML = `
@@ -83,6 +84,8 @@ function renderGrid() {
       const qtyInput = this.closest('.card-actions')?.querySelector('.qty-input');
       const cantidad = await validarCantidad(qtyInput?.value, prod.nombre);
       if (cantidad === null) return;
+      await refrescarStock();
+      if (!hayStockPara(prod, cantidad)) return;
       if (qtyInput) qtyInput.value = 1;
 
       state.cart.push({
@@ -123,6 +126,38 @@ async function validarCantidad(valor, nombreProducto) {
     if (!await Avisos.preguntar(`¿Confirmas ${c} unidades de "${nombreProducto || 'este producto'}"?`)) return null;
   }
   return c;
+}
+
+// ── Stock al agendar (02-dic-2026, pedido de Luis) ─────────────────────────────────────────────────────────
+// Si un producto está en 0 no se puede agendar, y no se puede pedir más de lo que hay (sumando lo que ya está en el
+// pedido). Los productos agregados a mano (custom) no tienen stock y no se limitan. Antes de validar se vuelve a leer el
+// stock del Sheet si pasaron más de 2 minutos: así no se agenda con el stock de cuando se abrió el tomador.
+async function refrescarStock() {
+  if (typeof CSV_URL === 'undefined' || typeof parseCSV !== 'function') return;
+  if (Date.now() - (window.stockLeidoEn || 0) < 120000) return;
+  try {
+    const filas = parseCSV(await (await fetch(CSV_URL, { cache: 'no-store' })).text()).slice(1);
+    const stock = new Map(filas.filter(f => f[COL.sku] && f[COL.sku].trim())
+      .map(f => [f[COL.sku].trim(), Number(f[COL.stock]) || 0]));
+    (window.productosData || []).forEach(p => { if (!p.custom && stock.has(p.sku)) p.stock = stock.get(p.sku); });
+    window.stockLeidoEn = Date.now();
+  } catch (e) {
+    console.warn('No se pudo volver a leer el stock; se valida con el que ya estaba cargado.', e);
+  }
+}
+
+function hayStockPara(prod, cantidad, sinCartId) {
+  if (!prod || prod.custom) return true;
+  const stock = Math.max(0, Math.floor(Number(prod.stock) || 0));
+  const ya = state.cart
+    .filter(i => i.sku === prod.sku && i.type === 'producto' && i.cartId !== sinCartId)
+    .reduce((s, i) => s + cantidadDe(i), 0);
+  if (ya + cantidad <= stock) return true;
+  const nombre = prod.nombre || prod.sku;
+  alert(stock === 0
+    ? `🚫 "${nombre}" está agotado: no se puede agendar.`
+    : `⚠️ Solo hay ${stock} en stock de "${nombre}"` + (ya ? ` y ya tienes ${ya} en este pedido.` : '.'));
+  return false;
 }
 
 function cantidadDe(item) {
@@ -333,7 +368,12 @@ function eliminarDelCarrito(cartId) {
       const item = state.cart.find(i => i.cartId === cartId);
       if (!item) return;
 
-      const nueva = await validarCantidad(this.value, item.nombre);
+      let nueva = await validarCantidad(this.value, item.nombre);
+      if (nueva !== null && item.type === 'producto') {
+        await refrescarStock();
+        const prod = (window.productosData || []).find(p => p.sku === item.sku);
+        if (!hayStockPara(prod, nueva, item.cartId)) nueva = null;
+      }
       if (nueva === null) {
         this.value = cantidadDe(item);   // se mantiene la cantidad anterior
       } else {
