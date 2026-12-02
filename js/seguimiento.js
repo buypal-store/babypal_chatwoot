@@ -50,8 +50,9 @@
     const S = x => 'S/ ' + x.toFixed(2), conEnvio = envio > 0 ? ` (incluye envío ${S(envio)})` : '';
     if (String(p.pago || '').toLowerCase() === 'pagado' || adelanto >= total - 0.009) return `💵 *Total: ${S(total)} · Pagado ✅*`;
     // Agencia (Shalom): el saldo se paga ANTES de recibir la clave de recojo; a domicilio, al recibir (Wendy, 30/11)
-    if (adelanto > 0) return `💵 Total: ${S(total)} · Adelanto: ${S(adelanto)}\n💵 *Saldo` + (agencia ? `: ${S(total - adelanto)}* (se paga antes de recibir la clave de recojo)` : ` a pagar al recibir: ${S(total - adelanto)}*`);
-    return agencia ? `💵 *Total a pagar: ${S(total)}* (` + (envio > 0 ? `incluye envío ${S(envio)}; ` : '') + 'antes de recibir la clave de recojo)' : `💵 *Total a pagar al recibir: ${S(total)}*` + conEnvio;
+    // Agencia (Shalom): una sola línea con el saldo, sin explicación (Wendy, 01/12: mucho texto confunde)
+    if (adelanto > 0) return agencia ? `💵 *Saldo: ${S(total - adelanto)}*` : `💵 Total: ${S(total)} · Adelanto: ${S(adelanto)}\n💵 *Saldo a pagar al recibir: ${S(total - adelanto)}*`;
+    return agencia ? `💵 *Total a pagar: ${S(total)}*` + conEnvio : `💵 *Total a pagar al recibir: ${S(total)}*` + conEnvio;
   }
 
   function armarCierre(p, r, url) {
@@ -67,11 +68,11 @@
       if (r.pedido) lineas.push('🧾 *Pedido N.º ' + r.pedido + '*');
       lineas.push(...lineasProductos(p.productos));
       const pagoAg = lineaPago(p, true);
-      if (pagoAg) lineas.push('', pagoAg);
+      if (pagoAg) lineas.push(pagoAg);
       lineas.push('');
       lineas.push(domingo
-        ? `🚚 Mañana lunes sale hacia ${T}. La guía le llega a su correo en las 24 horas siguientes al despacho ✅`
-        : `🚚 Lo enviamos por ${T}. Le llegará la guía a su correo en el transcurso de 24 horas desde que se despacha.`);
+        ? `🚚 Mañana lunes sale hacia ${T}. La guía le llega a su correo dentro de 24 h del despacho.`
+        : `🚚 Va por ${T}. La guía le llega a su correo dentro de 24 h del despacho.`);
     } else {
       lineas.push((nom ? `¡Perfecto, ${ES_BABYPAL ? 'mamita ' : ''}${nom}!` : '¡Perfecto!') + ' Ya anoté su pedido ' + (ES_BABYPAL ? '🩷' : '😊'), '');
       if (r.pedido) lineas.push('🧾 *Pedido N.º ' + r.pedido + '*');
@@ -85,7 +86,8 @@
       if (dia) lineas.push(`🛵 Llega el ${dia}${horas ? ', ' + horas : ''}`.replace(/\.?$/, '.') + ' El repartidor le llamará al estar cerca.');
     }
     // Domicilio: da seguridad primero y luego invita a avisar (opcional). Agencia: solo seguir el pedido. (Wendy, 30/11)
-    lineas.push(esAgencia ? '' : '', esAgencia ? '📦 Siga su pedido aquí 👉 ' + url
+    // Agencia: explica qué verá en el link, porque la gente no está acostumbrada a usarlo (Wendy, 01/12)
+    lineas.push(esAgencia ? '' : '', esAgencia ? '📲 *Siga su paquete en vivo, sin escribirnos* 👇\nVerá en qué paso va y cuándo llega. Se actualiza solo.\n' + url
       : '📲 *Su entrega ya está programada ✅* Sígala en vivo aquí y avísenos con un toque que está listo para recibirla 👇\n' + url);
     return lineas.join('\n');
   }
