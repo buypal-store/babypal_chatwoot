@@ -8,7 +8,8 @@
   'use strict';
   const API = 'https://erp.buypal.com.pe/api/seguimientoDB';
   const CON_LINK = ['Van', 'Miguel', 'Renzo', 'Shalom'];
-  const HORAS = { M: 'entre 8:30 a. m. y 2:00 p. m.', T: 'entre 3:00 y 9:00 p. m.' };
+  // Mismo horario que el ERP y el agente IA (api/shared/horario_reparto.js de buypal-repartos; Wendy 13/12/2026)
+  const HORAS = { M: 'entre 8:00 a. m. y 2:00 p. m.', T: 'entre 3:00 y 8:00 p. m.' };
   const ES_BABYPAL = /babypal/i.test(location.pathname);
 
   // Horario que el asesor eligió (campo "Horario de entrega": '-17:00' · '15:00-' · '09:00-13:00'). Manda sobre el turno.
@@ -80,9 +81,9 @@
       const pago = lineaPago(p);
       if (pago) lineas.push('', pago);
       lineas.push('');
-      // Domingo hay un solo turno: 11:00 a. m. a 6:00 p. m. (Wendy, 28/11/2026)
+      // Domingo hay un solo turno: 11:00 a. m. a 7:00 p. m. (Wendy, 13/12/2026)
       const dia = diaLargo(p.fecha), domingo = /^domingo/.test(dia);
-      const horas = textoHorario(p.horario) || (domingo ? 'entre 11:00 a. m. y 6:00 p. m.' : HORAS[String(p.turno || '').toUpperCase()]) || '';
+      const horas = textoHorario(p.horario) || (domingo ? 'entre 11:00 a. m. y 7:00 p. m.' : HORAS[String(p.turno || '').toUpperCase()]) || '';
       if (dia) lineas.push(`🛵 Llega el ${dia}${horas ? ', ' + horas : ''}`.replace(/\.?$/, '.') + ' El repartidor le llamará al estar cerca.');
     }
     // Domicilio: da seguridad primero y luego invita a avisar (opcional). Agencia: solo seguir el pedido. (Wendy, 30/11)
