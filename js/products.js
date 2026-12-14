@@ -40,6 +40,10 @@ async function cargarProductos() {
     const csv   = await (await fetch(CSV_URL)).text();
     const filas = parseCSV(csv);
     const datos = filas.slice(1);
+    // Regalos de la campaña de Navidad: se leen aparte porque en el Sheet son de otra línea o sin línea (Wendy 14/12/2026).
+    window.regalosData = datos
+      .filter(f => ["CHOCOLATE-TAZA", "REGALO-PANETON", "BODY-BEBE"].includes((f[COL.sku] || "").trim()))
+      .map(f => ({ sku: f[COL.sku].trim(), nombre: sinHtml((f[COL.nombre] || "").trim()), stock: Number(f[COL.stock]) || 0 }));
 
     window.productosData = datos
       .filter(f => f[COL.sku]?.trim())
