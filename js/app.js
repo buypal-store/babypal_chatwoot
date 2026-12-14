@@ -887,10 +887,25 @@ async function cargarDatosDesdeN8n() {
     if (datos && Object.keys(datos).length > 0) {
       autocompletarCampos(datos);
     }
+    if (datos && datos.aviso_ia) {
+      mostrarAvisoIA(datos.aviso_ia);
+    }
   } catch (err) {
     console.log('⏳ Reintentando obtener datos de la IA...');
     setTimeout(cargarDatosDesdeN8n, 3000);
   }
+}
+
+// Aviso rojo arriba cuando la IA no pudo llenar (sin saldo, clave mala). Wendy 14/12/2026.
+function mostrarAvisoIA(texto) {
+  let d = document.getElementById('avisoIA');
+  if (!d) {
+    d = document.createElement('div');
+    d.id = 'avisoIA';
+    d.style.cssText = 'position:sticky;top:0;z-index:9999;background:#d93025;color:#fff;font-weight:600;padding:8px 12px;text-align:center;font-size:14px';
+    document.body.prepend(d);
+  }
+  d.textContent = '⚠️ ' + texto;
 }
 
 function autocompletarCampos(datos) {
