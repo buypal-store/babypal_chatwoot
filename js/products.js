@@ -73,9 +73,53 @@ async function cargarProductos() {
     // ← LA CLAVE: re-inyecta los productos custom y VUELVE a pintar la grilla
     if (typeof cargarProductosCustom === "function") cargarProductosCustom();
     if (typeof renderGrid === "function") renderGrid();
+    aplicarOfertas();
   } catch (e) {
     console.error("No se pudo cargar el catálogo:", e);
   }
+}
+
+// 💰 Ofertas del día del catálogo (Wendy 15/12/2026): la hoja trae el precio normal de la ficha; las ofertas por día que
+// Gerardo pone en el catálogo del ERP se aplican aquí. Nunca suben un precio y se quitan solas al cambiar el día.
+// Si el ERP no responde en 4 s, quedan los precios que ya estaban. También se llama antes de agregar (refrescarStock).
+const OFERTAS_URL = "https://erp.buypal.com.pe/api/catalogoDB?l=babypal&accion=ofertasDia";
+async function aplicarOfertas() {
+  const corte = new AbortController();
+  const reloj = setTimeout(() => corte.abort(), 4000);
+  try {
+    const r = await fetch(OFERTAS_URL, { signal: corte.signal });
+    const d = await r.json();
+    if (!r.ok || !d.ok) throw new Error("respuesta " + r.status);
+    const ofertas = d.ofertas || {};
+    (window.productosData || []).forEach(p => {
+      if (p.custom) return;
+      if (p.precioNormal === undefined) p.precioNormal = p.precio;
+      const of = Number(ofertas[p.sku]);
+      p.precio = of > 0 && of < p.precioNormal ? of : p.precioNormal;
+    });
+    pintarOfertas();
+  } catch (e) {
+    console.warn("No se pudieron leer las ofertas del día; quedan los precios que ya estaban.", e);
+  } finally {
+    clearTimeout(reloj);
+  }
+}
+
+// Pone el precio de oferta (y el normal tachado) en las tarjetas ya pintadas, sin perder la búsqueda
+function pintarOfertas() {
+  const porSku = new Map((window.productosData || []).map(p => [p.sku, p]));
+  document.querySelectorAll("#productGrid .card").forEach(card => {
+    const p = porSku.get((card.querySelector(".sku-display") || {}).textContent);
+    const precio = card.querySelector(".price");
+    if (!p || !precio || p.precioNormal === undefined) return;
+    precio.textContent = formatPEN(p.precio);
+    if (p.precio >= p.precioNormal) return;
+    const antes = document.createElement("div");
+    antes.style.cssText = "font-size:11px;font-weight:700;color:#dc2626;";
+    antes.innerHTML = "🔥 Oferta de hoy <s style='color:#888;font-weight:400'></s>";
+    antes.querySelector("s").textContent = formatPEN(p.precioNormal);
+    precio.appendChild(antes);
+  });
 }
 
 // Parser CSV que respeta comas y saltos de línea dentro de comillas

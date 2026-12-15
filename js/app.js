@@ -135,6 +135,7 @@ async function validarCantidad(valor, nombreProducto) {
 async function refrescarStock() {
   if (typeof CSV_URL === 'undefined' || typeof parseCSV !== 'function') return;
   if (Date.now() - (window.stockLeidoEn || 0) < 120000) return;
+  if (typeof aplicarOfertas === 'function') await aplicarOfertas();   // oferta del día (cambia a medianoche)
   try {
     const filas = parseCSV(await (await fetch(CSV_URL, { cache: 'no-store' })).text()).slice(1);
     const stock = new Map(filas.filter(f => f[COL.sku] && f[COL.sku].trim())
