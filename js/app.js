@@ -187,11 +187,11 @@ function pintarTotalesResumen(subtotalActual, totalProductos) {
 }
 
 // Navidad Babypal (Wendy 14/12/2026): regalos automáticos por monto de compra (sin envío), hasta agotar stock del Sheet.
-// Las escalas se suman: desde S/ 79 chocolate de taza; desde S/ 199 además panetón; desde S/ 500 además 1 body
+// 18/12: chocolate y panetón AGOTADOS (lo que queda es de pedidos ya tomados): ya no se suman. Queda desde S/ 500 1 body
 // (solo las 10 primeras compras: el stock de BODY-BEBE en el Sheet marca cuántos quedan). Se ponen y se quitan solos.
 const CAMPANA_REGALOS = [
-  { desde: 79,  sku: "CHOCOLATE-TAZA" },
-  { desde: 199, sku: "REGALO-PANETON" },
+  { desde: Infinity, sku: "CHOCOLATE-TAZA" }, // agotado 18/12 (antes desde S/ 79)
+  { desde: Infinity, sku: "REGALO-PANETON" }, // agotado 18/12 (antes desde S/ 199)
   { desde: 500, sku: "BODY-BEBE" },
 ];
 const CAMPANA_SKUS = new Set(CAMPANA_REGALOS.map(t => t.sku));
