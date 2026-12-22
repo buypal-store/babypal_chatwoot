@@ -192,7 +192,7 @@ function pintarTotalesResumen(subtotalActual, totalProductos) {
 const CAMPANA_REGALOS = [
   { desde: Infinity, sku: "CHOCOLATE-TAZA" }, // agotado 18/12 (antes desde S/ 79)
   { desde: Infinity, sku: "REGALO-PANETON" }, // agotado 18/12 (antes desde S/ 199)
-  { desde: 500, sku: "BODY-BEBE" },
+  { desde: Infinity, sku: "BODY-BEBE" }, // agotado 22/12 (antes desde S/ 500)
 ];
 const CAMPANA_SKUS = new Set(CAMPANA_REGALOS.map(t => t.sku));
 function ajustarRegalosCampana() {
