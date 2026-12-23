@@ -88,8 +88,13 @@
     }
     // Domicilio: da seguridad primero y luego invita a avisar (opcional). Agencia: solo seguir el pedido. (Wendy, 30/11)
     // Agencia: explica qué verá en el link, porque la gente no está acostumbrada a usarlo (Wendy, 01/12)
-    lineas.push(esAgencia ? '' : '', esAgencia ? '📦 *Aquí verá las actualizaciones de su pedido* 👇\n\nLink seguro de seguimiento. Sabrá qué día puede recogerlo:\n' + url
+    // Agencias externas (Olva, Marvisur, Flores…) no tienen rastreo: no se promete qué día recoge (23/12/2026)
+    const externa = esAgencia && p.reparto !== 'Shalom' && !/shalom/i.test(String(p.direccion || ''));
+    lineas.push('', externa ? '📦 *Aquí verá las actualizaciones de su pedido* 👇\n\nLink seguro de seguimiento. Verá cuándo dejamos su paquete en la agencia. Luego le enviamos por aquí la foto de su guía para que siga su envío:\n' + url
+      : esAgencia ? '📦 *Aquí verá las actualizaciones de su pedido* 👇\n\nLink seguro de seguimiento. Sabrá qué día puede recogerlo:\n' + url
       : '📦 *Aquí verá las actualizaciones de su pedido* 👇\n\nLink seguro de seguimiento. Sabrá en qué horario llega y podrá avisarnos que está listo para recibirlo:\n' + url);   // Wendy, 01/12: igual que Shalom
+    // Al subir el pedido todavía no hay comprobante: se le dice dónde lo verá (23/12/2026)
+    if (['Boleta', 'Factura'].includes(p.boleta) && !/recojo/i.test(String(p.reparto || ''))) lineas.push('', '🧾 En ese mismo link podrá ver su ' + p.boleta.toLowerCase() + ' apenas esté emitida.');
     return lineas.join('\n');
   }
 

@@ -47,7 +47,8 @@
     return abrir;
   }
   function copiar(texto, boton) {
-    const listo = () => { boton.textContent = '✅ Copiado'; setTimeout(() => { boton.textContent = '📋 Copiar link de rastreo'; }, 2500); };
+    const antes = boton.textContent;
+    const listo = () => { boton.textContent = '✅ Copiado'; setTimeout(() => { boton.textContent = antes; }, 2500); };
     const aMano = () => {
       const a = el('textarea', 'position:fixed;left:-9999px'); a.value = texto; document.body.appendChild(a); a.select();
       try { if (document.execCommand('copy')) listo(); else boton.textContent = 'Copia con Ctrl+C'; } catch (_) { boton.textContent = 'Copia con Ctrl+C'; }
@@ -122,8 +123,11 @@
       if (p.url && /^https:\/\/erp\.buypal\.com\.pe\/api\/seguimientoDB\?t=[0-9a-f]{32}$/.test(p.url)) {
         const b = el('button', VERDE + ';width:100%;margin-top:6px', '📋 Copiar link de rastreo');
         // Con frase: el link solo, pegado sin explicación, casi no se abre (Wendy, 01/12)
-        const frase = p.tipo === 'shalom' ? 'qué día puede recogerlo' : 'qué día llega';
-        b.onclick = () => copiar('📦 Aquí verá las actualizaciones de su pedido y ' + frase + ' 👇\n' + p.url, b);
+        const frase = p.externa ? 'cuándo lo dejamos en la agencia' : p.tipo === 'shalom' ? 'qué día puede recogerlo' : 'qué día llega';
+        // Un solo link: su boleta o factura se ve ahí mismo (23/12/2026)
+        const c = p.comprobante && ['boleta', 'factura'].includes(p.comprobante.nombre) ? p.comprobante : null;
+        const doc = !c ? '' : '\n\n🧾 En ese mismo link ' + (c.emitido ? 'también puede ver su ' + c.nombre + '.' : 'podrá ver su ' + c.nombre + ' apenas esté emitida.');
+        b.onclick = () => copiar('📦 Aquí verá las actualizaciones de su pedido y ' + frase + ' 👇\n' + p.url + doc, b);
         caja.append(b);
       }
       pr.cuerpo.append(caja);
