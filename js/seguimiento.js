@@ -90,6 +90,8 @@
     // Agencia: explica qué verá en el link, porque la gente no está acostumbrada a usarlo (Wendy, 01/12)
     lineas.push(esAgencia ? '' : '', esAgencia ? '📦 *Aquí verá las actualizaciones de su pedido* 👇\n\nLink seguro de seguimiento. Sabrá qué día puede recogerlo:\n' + url
       : '📦 *Aquí verá las actualizaciones de su pedido* 👇\n\nLink seguro de seguimiento. Sabrá en qué horario llega y podrá avisarnos que está listo para recibirlo:\n' + url);   // Wendy, 01/12: igual que Shalom
+    // Al subir el pedido todavía no hay comprobante: se le dice dónde lo verá (23/12/2026)
+    if (['Boleta', 'Factura'].includes(p.boleta)) lineas.push('', '🧾 En ese mismo link podrá ver su ' + p.boleta.toLowerCase() + ' apenas esté emitida.');
     return lineas.join('\n');
   }
 

@@ -47,7 +47,8 @@
     return abrir;
   }
   function copiar(texto, boton) {
-    const listo = () => { boton.textContent = '✅ Copiado'; setTimeout(() => { boton.textContent = '📋 Copiar link de rastreo'; }, 2500); };
+    const antes = boton.textContent;
+    const listo = () => { boton.textContent = '✅ Copiado'; setTimeout(() => { boton.textContent = antes; }, 2500); };
     const aMano = () => {
       const a = el('textarea', 'position:fixed;left:-9999px'); a.value = texto; document.body.appendChild(a); a.select();
       try { if (document.execCommand('copy')) listo(); else boton.textContent = 'Copia con Ctrl+C'; } catch (_) { boton.textContent = 'Copia con Ctrl+C'; }
@@ -123,7 +124,10 @@
         const b = el('button', VERDE + ';width:100%;margin-top:6px', '📋 Copiar link de rastreo');
         // Con frase: el link solo, pegado sin explicación, casi no se abre (Wendy, 01/12)
         const frase = p.tipo === 'shalom' ? 'qué día puede recogerlo' : 'qué día llega';
-        b.onclick = () => copiar('📦 Aquí verá las actualizaciones de su pedido y ' + frase + ' 👇\n' + p.url, b);
+        // Con el comprobante ya emitido, se copian los dos links juntos: rastreo y boleta o factura (23/12/2026)
+        const doc = ['boleta', 'factura'].includes(p.comprobante) ? '\n\n🧾 Y aquí puede ver su ' + p.comprobante + ' 👇\n' + p.url + '&boleta=1' : '';
+        if (doc) b.textContent = '📋 Copiar link de rastreo y ' + p.comprobante;
+        b.onclick = () => copiar('📦 Aquí verá las actualizaciones de su pedido y ' + frase + ' 👇\n' + p.url + doc, b);
         caja.append(b);
       }
       pr.cuerpo.append(caja);
