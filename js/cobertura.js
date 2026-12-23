@@ -123,7 +123,7 @@
       if (p.url && /^https:\/\/erp\.buypal\.com\.pe\/api\/seguimientoDB\?t=[0-9a-f]{32}$/.test(p.url)) {
         const b = el('button', VERDE + ';width:100%;margin-top:6px', '📋 Copiar link de rastreo');
         // Con frase: el link solo, pegado sin explicación, casi no se abre (Wendy, 01/12)
-        const frase = p.tipo === 'shalom' ? 'qué día puede recogerlo' : 'qué día llega';
+        const frase = p.externa ? 'cuándo lo dejamos en la agencia' : p.tipo === 'shalom' ? 'qué día puede recogerlo' : 'qué día llega';
         // Un solo link: su boleta o factura se ve ahí mismo (23/12/2026)
         const c = p.comprobante && ['boleta', 'factura'].includes(p.comprobante.nombre) ? p.comprobante : null;
         const doc = !c ? '' : '\n\n🧾 En ese mismo link ' + (c.emitido ? 'también puede ver su ' + c.nombre + '.' : 'podrá ver su ' + c.nombre + ' apenas esté emitida.');
