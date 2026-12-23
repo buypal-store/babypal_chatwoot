@@ -124,9 +124,9 @@
         const b = el('button', VERDE + ';width:100%;margin-top:6px', '📋 Copiar link de rastreo');
         // Con frase: el link solo, pegado sin explicación, casi no se abre (Wendy, 01/12)
         const frase = p.tipo === 'shalom' ? 'qué día puede recogerlo' : 'qué día llega';
-        // Con el comprobante ya emitido, se copian los dos links juntos: rastreo y boleta o factura (23/12/2026)
-        const doc = ['boleta', 'factura'].includes(p.comprobante) ? '\n\n🧾 Y aquí puede ver su ' + p.comprobante + ' 👇\n' + p.url + '&boleta=1' : '';
-        if (doc) b.textContent = '📋 Copiar link de rastreo y ' + p.comprobante;
+        // Un solo link: su boleta o factura se ve ahí mismo (23/12/2026)
+        const c = p.comprobante && ['boleta', 'factura'].includes(p.comprobante.nombre) ? p.comprobante : null;
+        const doc = !c ? '' : '\n\n🧾 En ese mismo link ' + (c.emitido ? 'también puede ver su ' + c.nombre + '.' : 'podrá ver su ' + c.nombre + ' apenas esté emitida.');
         b.onclick = () => copiar('📦 Aquí verá las actualizaciones de su pedido y ' + frase + ' 👇\n' + p.url + doc, b);
         caja.append(b);
       }
