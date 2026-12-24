@@ -670,9 +670,35 @@ async function enviarPedido() {
   try { await enviarPedidoRevisado(); } finally { revisandoPedido = false; }
 }
 
+// 24/12/2026: sin nombre y celular del cliente no se sube el pedido (la etiqueta se imprimía sin esos datos). El DNI es
+// obligatorio solo en Shalom y otras agencias; en domicilio, recojo y reclamos se sube y el mensaje final avisa que falta.
+// Marca en rojo TODO lo que falta de una vez y no pregunta "¿Subir igual?". El ERP revisa lo mismo (shared/pedido_tomador.js).
+function datosClienteCompletos() {
+  const valor = id => String(el(id)?.value || "").trim();
+  const conDNI = /^\s*agencia/i.test(valor("campoDistrito")) || /^\s*(shalom|agencia)\b/i.test(valor("campoDireccion"));
+  const dni = valor("campoDNI").replace(/[\s.-]/g, ""), cel = valor("campoCelular").replace(/\D/g, "");
+  const faltas = [
+    ["campoDNI", !conDNI ? "" : !dni ? "DNI: está vacío (obligatorio en Shalom y agencias)" : !/^(\d{8}|\d{9})$/.test(dni) || /^(\d)\1+$/.test(dni) ? "DNI: debe tener 8 dígitos (o 9 si es carnet de extranjería)" : ""],
+    ["campoCliente", !/\p{L}{2,}/u.test(valor("campoCliente")) ? "Cliente: falta el nombre" : ""],
+    ["campoCelular", !cel ? "Celular: está vacío" : !/^(51)?9\d{8}$/.test(cel) ? "Celular: debe tener 9 dígitos y empezar con 9" : ""],
+  ];
+  faltas.forEach(([id, error]) => {
+    const campo = el(id);
+    if (!campo) return;
+    campo.style.borderColor = error ? "#ef4444" : "";
+    if (error) campo.addEventListener("input", () => { campo.style.borderColor = ""; }, { once: true });
+  });
+  const mal = faltas.filter(f => f[1]);
+  if (!mal.length) { if (conDNI) el("campoDNI").value = dni; return true; }
+  alert("⚠️ No se puede subir el pedido. Completa los datos del cliente:\n\n" + mal.map(f => "• " + f[1]).join("\n"));
+  el(mal[0][0])?.focus();
+  return false;
+}
+
 async function enviarPedidoRevisado() {
   if (subiendoPedido) return;
   if (!confirmarFechaPedido()) return;
+  if (!datosClienteCompletos()) return;
   // Shalom: avisa si la agencia no salió de la lista (la guía necesita la dirección oficial)
   if (window.ShalomAgencias && !(await window.ShalomAgencias.confirmarEnvio())) return;
   const subtotal = subtotalCarrito();
@@ -854,7 +880,7 @@ function mandarPedido(payload) {
       return 'pregunta';
     }
     if (res.ok && r.ok) {
-      alert('✅ ' + (r.mensaje || 'Pedido subido correctamente')); if (window.Seguimiento) Seguimiento.mostrar(payload, r);   // 28/11/2026: cierre con link de seguimiento
+      alert('✅ ' + (r.mensaje || 'Pedido subido correctamente') + (/\d{8}/.test(payload.dni) ? '' : '\n\n⚠️ Se subió sin DNI: la etiqueta saldrá sin DNI.')); if (window.Seguimiento) Seguimiento.mostrar(payload, r);   // 28/11/2026: cierre con link de seguimiento
       cerrarPedidoFinal();
       vaciarCarrito();
     } else {
