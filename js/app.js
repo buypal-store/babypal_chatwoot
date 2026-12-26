@@ -556,6 +556,7 @@ function abrirPedidoFinal() {
   if (el("campoMonto")) el("campoMonto").value = totalFinal;
   renderTablaPedidoFinal();
   el("pedidoModal").classList.remove("hidden");
+  refrescarFechaAuto();
 
   // Valores por defecto
   if (el("campoMedio") && !el("campoMedio").value) el("campoMedio").value = "BP";
@@ -616,8 +617,9 @@ function renderTablaPedidoFinal() {
 // pedido entra sin numero y falla.
 // 12/11/2026 (Wendy): desde la 1:16 pm (hora de Lima) el pedido va al dia SIGUIENTE (sabado tarde -> domingo,
 // lo pidio Wendy). Solo se mueve la fecha que puso el tomador solo (dataset.auto); si el asesor la
-// cambia a mano, se respeta (lo que fallo el 17/10 fue pisar la fecha elegida). Se recalcula al enviar, por si el
-// tomador quedo abierto desde la manana.
+// cambia a mano, se respeta (lo que fallo el 17/10 fue pisar la fecha elegida).
+// 26/12/2026 (Wendy): se sube SIEMPRE la fecha que se ve en la casilla. Antes se recalculaba al enviar y, si el navegador
+// no avisaba del cambio, se veia manana y se subia hoy (20261226-52). Ahora la casilla se actualiza a la vista.
 function fechaRepartoLima() {
   const p = {};
   new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima", year: "numeric", month: "2-digit", day: "2-digit",
@@ -630,15 +632,21 @@ function ponerFechaAuto(campo) {
   if (!campo) return;
   campo.value = fechaRepartoLima();
   campo.dataset.auto = "1";
+  campo.dataset.puesta = campo.value;
   if (!campo.dataset.escucha) {
     campo.dataset.escucha = "1";
     campo.addEventListener("input", () => { delete campo.dataset.auto; });
+    setInterval(refrescarFechaAuto, 20000);   // tomador abierto desde la manana: pasa la 1:16 pm
   }
+}
+// Mueve la casilla solo si sigue con la fecha que puso el tomador y nadie la esta editando.
+function refrescarFechaAuto() {
+  const campo = el("campoFecha");
+  if (campo && campo.dataset.auto === "1" && campo.value === campo.dataset.puesta && document.activeElement !== campo) ponerFechaAuto(campo);
 }
 
 function confirmarFechaPedido() {
   const campo = el("campoFecha");
-  if (campo && campo.dataset.auto === "1") campo.value = fechaRepartoLima();
   const fecha = String(campo?.value || "");
   if (!fecha) {
     alert('⚠️ Falta la FECHA del pedido. Sin fecha el pedido entra sin número y falla.');
