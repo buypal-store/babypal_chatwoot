@@ -60,6 +60,12 @@
   const minus = s => s.charAt(0).toLowerCase() + s.slice(1);
   const textoDireccion = a => a.direccion ? `SHALOM: ${a.nombre} - ${a.direccion}` : `SHALOM: ${a.nombre}`;
   const estadoDe = a => (a && admision.agencias[String(a.ter_id)]) || 'si';
+  // 28/12/2026 (pedido de Rodrigo): agencia sin límite publicado + paquete grande (L, XL o sin medidas) → hay que confirmar con Shalom
+  let confirmada = '';
+  const claveConf = a => a.ter_id + '|' + admision.firma;
+  const paqGrande = () => { const p = admision.paquete; return !!p && (!p.paquete || p.paquete === 'L' || p.paquete === 'XL' || !!(p.sin_medidas && p.sin_medidas.length)); };
+  const porConfirmar = a => !!a && !a.max_paquete && a.max_kg == null && paqGrande();
+  const faltaConfirmar = a => porConfirmar(a) && confirmada !== claveConf(a);
 
   // text/plain: así el navegador no hace la consulta previa CORS. Si la sesión venció, pide entrar y reintenta una vez.
   async function rpc(nombre, args, reintento) {
@@ -305,15 +311,16 @@
       return;
     }
     // "Sugerida" = la mejor que SÍ recibe el pedido
-    const iSug = desdeCliente ? res.findIndex(r => estadoDe(r.a) !== 'no') : -1;
+    const iSug = desdeCliente ? res.findIndex(r => estadoDe(r.a) !== 'no' && !porConfirmar(r.a)) : -1;
     lista.innerHTML = res.map((r, i) => {
       const a = r.a, est = estadoDe(a);
       const lugar = [...new Set(String(a.lugar || '').split('/').map(s => s.trim()).filter(s => s && s !== a.nombre))].map(titulo).join(' / ');
       const tamano = est === 'no' ? `<div class="shalom-no">❌ No recibe este pedido · ${esc(minus(recibeTxt(a)))}</div>`
         : est === 'limite' ? `<div class="shalom-warn">⚠️ Pedido al límite · ${esc(minus(recibeTxt(a)))}</div>`
+        : porConfirmar(a) ? '<div class="shalom-warn">⚠️ Sin límite publicado · confirma con Shalom que recibe este paquete</div>'
         : `<div class="shalom-sub">${esc(recibeTxt(a))}</div>`;
       return `<button type="button" class="shalom-item${est === 'no' ? ' no' : ''}" data-i="${i}">
-        <b>${esc(a.nombre)}</b>${i === iSug ? '<span class="shalom-tag">Sugerida</span>' : ''}${est === 'no' ? '<span class="shalom-tag no">No recibe</span>' : ''}${est === 'limite' ? '<span class="shalom-tag lim">Al límite</span>' : ''}${a.puntospro ? '<span class="shalom-tag pro">Punto PRO</span>' : ''}${r.d !== null ? `<span class="shalom-tag km">${r.d < 10 ? r.d.toFixed(1) : Math.round(r.d)} km</span>` : ''}
+        <b>${esc(a.nombre)}</b>${i === iSug ? '<span class="shalom-tag">Sugerida</span>' : ''}${est === 'no' ? '<span class="shalom-tag no">No recibe</span>' : ''}${est === 'limite' ? '<span class="shalom-tag lim">Al límite</span>' : ''}${porConfirmar(a) ? '<span class="shalom-tag lim">Por confirmar</span>' : ''}${a.puntospro ? '<span class="shalom-tag pro">Punto PRO</span>' : ''}${r.d !== null ? `<span class="shalom-tag km">${r.d < 10 ? r.d.toFixed(1) : Math.round(r.d)} km</span>` : ''}
         <div class="shalom-sub">${esc(lugar)}</div>
         <div>${esc(titulo(a.direccion))}</div>
         ${tamano}
@@ -331,8 +338,11 @@
       <span class="shalom-sub">${esc(titulo(elegida.direccion))}</span><br>
       ${est === 'no' ? `<span class="shalom-no">❌ Esta agencia NO recibe este pedido (${esc(minus(recibeTxt(elegida)))})</span>`
         : est === 'limite' ? `<span class="shalom-warn">⚠️ Pedido al límite de lo que recibe (${esc(minus(recibeTxt(elegida)))})</span>`
+        : faltaConfirmar(elegida) ? '<span class="shalom-warn">⚠️ Shalom no publica qué tamaño recibe esta agencia y el paquete es grande. Pregúntales antes de subir.</span><br><button type="button" id="shalomConfirmar" style="margin-top:5px;padding:5px 9px;font-size:11px">Ya confirmé con Shalom que lo recibe</button>'
+        : porConfirmar(elegida) ? '<span style="color:#4ade80;font-weight:700">✅ Confirmado con Shalom por la asesora</span>'
         : `<span class="shalom-sub">${esc(recibeTxt(elegida))}</span>`}</div>
       <button type="button" id="shalomCambiar">Cambiar</button></div>`;
+    if ($('shalomConfirmar')) $('shalomConfirmar').addEventListener('click', () => { confirmada = claveConf(elegida); pintarElegida(); });
     $('shalomCambiar').addEventListener('click', () => {
       elegida = null; elegidaPorCliente = false; pintarElegida();
       const q = $('shalomBuscar'); q.focus(); pintarLista(q.value, false);
@@ -568,6 +578,12 @@
         cerradoPorUsuario = false;
         elegida = null; abrir(false);
         Avisos.mostrar(`🔒 No se puede subir: ${a.nombre} no recibe este pedido (${minus(recibeTxt(a))}).\nElige en la lista una agencia que sí lo reciba.`);
+        return false;
+      }
+      if (faltaConfirmar(a)) {
+        cerradoPorUsuario = false;
+        elegida = a; abrir(false);
+        Avisos.mostrar(`🔒 No se puede subir todavía: Shalom no publica qué tamaño recibe ${a.nombre} y el paquete es grande.\nPregunta a Shalom y marca «Ya confirmé», o elige otra agencia.`);
         return false;
       }
       return true;
