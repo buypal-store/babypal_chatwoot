@@ -299,6 +299,18 @@
     const box = $('shalomPaquete');
     if (box) box.innerHTML = paqueteTxt(admision.paquete);
   }
+  // 28/12/2026 (pedido de Rodrigo): si lo escrito calza con agencias de varias provincias y la mejor no queda en el lugar nombrado,
+  // no se sugiere ninguna: la asesora busca y elige a mano. Ej.: "Tingo Maria" (av. de Lima o ciudad de Huánuco).
+  function lugaresPosibles(texto, mejor) {
+    const q = tokens(texto);
+    if (!q.length || !mejor) return [];
+    const en = campos => { const s = new Set(tokens(campos.join(' '))); return q.every(w => s.has(w)); };
+    const lugar = a => titulo(a.provincia) + ' (' + titulo(a.departamento) + ')';
+    // Nombró una provincia o un departamento y la mejor queda ahí → sin dudas
+    if (en([mejor.provincia]) || en([mejor.departamento])) return [];
+    const l = [...new Set(agencias.filter(a => en([a.nombre, a.zona, a.provincia, a.departamento])).map(lugar))];
+    return l.length > 1 || (l.length === 1 && l[0] !== lugar(mejor)) ? l : [];
+  }
   function pintarLista(texto, desdeCliente) {
     const lista = $('shalomLista');
     if (!lista) return;
@@ -311,8 +323,11 @@
       return;
     }
     // "Sugerida" = la mejor que SÍ recibe el pedido
-    const iSug = desdeCliente ? res.findIndex(r => estadoDe(r.a) !== 'no' && !porConfirmar(r.a)) : -1;
-    lista.innerHTML = res.map((r, i) => {
+    let iSug = desdeCliente ? res.findIndex(r => estadoDe(r.a) !== 'no' && !porConfirmar(r.a)) : -1;
+    const dudas = iSug >= 0 ? lugaresPosibles(texto, res[iSug].a) : [];
+    if (dudas.length) iSug = -1;
+    const avisoDudas = dudas.length ? `<div class="shalom-warn" style="padding:4px 2px">⚠️ ${dudas.length > 1 ? `Ese nombre existe en ${dudas.length} lugares: ` : 'Ese lugar está en '}${esc(dudas.slice(0, 5).join(', '))}${dudas.length > 5 ? '…' : ''}. Confirma la ciudad con el cliente y elige la agencia a mano.</div>` : '';
+    lista.innerHTML = avisoDudas + res.map((r, i) => {
       const a = r.a, est = estadoDe(a);
       const lugar = [...new Set(String(a.lugar || '').split('/').map(s => s.trim()).filter(s => s && s !== a.nombre))].map(titulo).join(' / ');
       const tamano = est === 'no' ? `<div class="shalom-no">❌ No recibe este pedido · ${esc(minus(recibeTxt(a)))}</div>`
@@ -473,6 +488,12 @@
    * Así no se repite lo de Pedro (Santa Rosa de Lima en vez de Sullana) ni lo de Fidel (escrito a mano, 24/11/2026).
    */
   function agenciaEscrita(texto) {
+    // Nunca se pone sola una agencia que no queda en el lugar escrito ("Huancayo" ponía HUANCARO, en Cusco)
+    const a = agenciaEscritaBase(texto);
+    const limpio = String(texto || '').replace(/^\s*shalo[mn]\s*:?\s*/i, '');
+    return a && a._nombre !== norm(limpio) && lugaresPosibles(limpio, a).length ? null : a;
+  }
+  function agenciaEscritaBase(texto) {
     if (!agencias) return null;
     const t = norm(String(texto || '').replace(/^\s*shalo[mn]\s*:?\s*/i, ''));
     if (t.length < 3) return null;
