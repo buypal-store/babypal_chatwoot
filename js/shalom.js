@@ -25,7 +25,7 @@
   const SUPA_KEY = 'sb_publishable_SneWwcbXYItpg1dIyjT0Kw_CinL31Jd';
   const ERP_LINK = 'https://erp.buypal.com.pe/agencia/';
   const ERP_SHALOM = 'https://erp.buypal.com.pe/api/tomadorShalomDB';
-  const CACHE = 'shalom_agencias_v2';
+  const CACHE = 'shalom_agencias_v3';
   const CACHE_MS = 12 * 3600 * 1000;
   const MAX_SUGERENCIAS = 6;
   const TIENDA = window.SHALOM_TIENDA ||
@@ -92,7 +92,7 @@
     const cache = leerCache();
     if (cache) { indexar(cache); return Promise.resolve(agencias); }
     const url = `${SUPA_URL}/rest/v1/shalom_agencias?select=ter_id,nombre,direccion,lugar,departamento,provincia,zona,` +
-      `latitud,longitud,categoria,categoria_recibe,max_paquete,max_kg,max_m3,puntospro&activa=eq.true&recibe=eq.true&order=nombre&limit=3000`;
+      `latitud,longitud,categoria,categoria_recibe,max_paquete,max_kg,max_m3,puntospro,aereo&activa=eq.true&recibe=eq.true&order=nombre&limit=3000`;
     cargando = fetch(url, { headers: { apikey: SUPA_KEY } })
       .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(d => {
@@ -247,6 +247,12 @@
       .shalom-elegida{display:flex;gap:6px;align-items:flex-start}
       .shalom-elegida .txt{flex:1}
       .shalom-elegida button,.shalom-btn,.shalom-link button{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);color:inherit;border-radius:6px;padding:2px 7px;cursor:pointer;font-size:10px;white-space:nowrap}
+      .via-botones{display:flex;gap:4px}
+      .via-botones button{flex:1;min-width:0;padding:7px 2px;font-size:11px;font-weight:700;border:1px solid rgba(255,255,255,.2);border-radius:6px;background:transparent;color:#cbd5e1;cursor:pointer}
+      .via-botones button[aria-pressed=true]{background:#22c55e;border-color:#22c55e;color:#04210f}
+      .via-botones button[data-via=A][aria-pressed=true]{background:#38bdf8;border-color:#38bdf8;color:#04202e}
+      .via-botones button:disabled{opacity:.4;cursor:not-allowed;text-decoration:line-through}
+      #viaNota{font-size:11px;line-height:1.35;margin-top:4px}
       .shalom-btn{margin-left:4px;padding:0 5px;font-size:10px;vertical-align:1px}
       .shalom-link{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px;padding-top:6px;border-top:1px dashed rgba(255,255,255,.15)}
       .shalom-link input{flex:1;min-width:140px;font-size:10px;padding:3px 6px}
@@ -466,6 +472,62 @@
   }
   function pararSondeo() { if (sondeo) { clearInterval(sondeo); sondeo = null; } }
 
+  // ---------- Vía de envío: Terrestre / Aéreo (28/12/2026) ----------
+  // Lo elegido viaja en Observación como "AEREO" (así lo escribían las asesoras; no hay columna nueva). Con eso el ERP
+  // imprime la etiqueta AÉREO y saca el pedido del Excel masivo, que no tiene opción aérea. Aéreo solo se activa en las
+  // agencias del tarifario aéreo de Shalom (shalom_agencias.aereo, se actualiza cada día).
+  const AEREO = /(?:\bpor\s+)?(?:\bv[ií]a\s+)?\ba[eé]re[oa]\b[\s·,.\-]*/i;
+  const NO_AEREO = /\b(no|sin)\b[^.,;·]{0,20}\ba[eé]re[oa]\b/i;
+  const observacion = () => String(($('campoObservacion') || {}).value || '');
+  const pideAereo = () => AEREO.test(observacion()) && !NO_AEREO.test(observacion());
+  const agenciaVia = () => coincideOficial(($('campoDireccion') || {}).value);
+  /** 'mal' = pide aéreo en una agencia que no lo recibe (no deja subir). */
+  function estadoVia() {
+    if (!pareceShalom()) return 'no';
+    const a = agenciaVia();
+    if (!a) return 'elige';
+    return a.aereo ? (pideAereo() ? 'aereo' : 'puede') : (pideAereo() ? 'mal' : 'solo');
+  }
+  const NOTA_VIA = {
+    elige: ['Elige la agencia para saber si recibe aéreo.', '#cbd5e1'], puede: ['Esta agencia recibe aéreo.', '#4ade80'],
+    aereo: ['Irá por aéreo. Baterías secas, chips y aerosoles no se aceptan por aire.', '#fbbf24'],
+    solo: ['Esta agencia no recibe aéreo, solo terrestre.', '#cbd5e1'], mal: ['Esta agencia no recibe aéreo. Marca Terrestre o cambia de agencia.', '#f87171'],
+  };
+  let viaPintada = '';
+  function pintarVia() {
+    const caja = $('viaEnvio');
+    if (!caja) return;
+    const e = estadoVia(), clave = e + pideAereo();
+    if (clave === viaPintada) return;
+    viaPintada = clave;
+    caja.hidden = e === 'no';
+    if (e === 'no') return;
+    caja.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.via === 'A') === pideAereo())));
+    caja.querySelector('[data-via=A]').disabled = e !== 'puede' && e !== 'aereo';
+    const n = $('viaNota');
+    n.textContent = NOTA_VIA[e][0]; n.style.color = NOTA_VIA[e][1];
+  }
+  function iniciarVia() {
+    const obs = $('campoObservacion'), envio = $('campoEnvioCliente');
+    if (!obs || !envio || $('viaEnvio')) return;
+    const caja = document.createElement('div');
+    caja.id = 'viaEnvio'; caja.hidden = true;
+    caja.innerHTML = `<label id="viaLbl" style="margin-top:6px;">Vía de envío</label>
+      <div role="group" aria-labelledby="viaLbl" class="via-botones"><button type="button" data-via="T">🚛 Terrestre</button><button type="button" data-via="A">✈️ Aéreo</button></div>
+      <div id="viaNota" aria-live="polite"></div>`;
+    envio.after(caja);
+    caja.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      const resto = observacion().replace(AEREO, '').trim();
+      if (b.dataset.via === 'A') { if (!pideAereo()) obs.value = 'AEREO' + (observacion().trim() ? ' · ' + observacion().trim() : ''); }
+      else if (pideAereo()) obs.value = resto;
+      pintarVia();
+    });
+    // La IA, el link del cliente y el buscador llenan los campos por código, sin evento: se revisa cada medio segundo
+    setInterval(() => { if (!document.hidden) pintarVia(); }, 500);
+  }
+
   // ---------- Apertura ----------
   // Texto que escribió el cliente: lo que la IA puso tras "SHALOM:"
   function textoCliente() {
@@ -595,6 +657,11 @@
         Avisos.mostrar('🔒 No se puede subir: la agencia Shalom no se reconoce.\nElígela en la lista 🚚 de arriba (o pide al cliente que la elija con el link).');
         return false;
       }
+      if (!a.aereo && pideAereo()) {
+        pintarVia();
+        Avisos.mostrar(`🔒 No se puede subir: ${a.nombre} no recibe aéreo.\nMarca Terrestre en «Vía de envío» o elige otra agencia.`);
+        return false;
+      }
       if (estadoDe(a) === 'no') {
         cerradoPorUsuario = false;
         elegida = null; abrir(false);
@@ -645,6 +712,7 @@
         pintarPaquete(); if (elegida) pintarElegida(); else pintarLista($('shalomBuscar').value, false);
       }), 300);
     });
+    iniciarVia();
     cargar();   // en segundo plano: cuando se abra el resumen ya está lista
   }
 
